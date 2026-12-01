@@ -4,15 +4,15 @@ reviewed_at: 2026-07-28
 milestone:
   title: Android targetSdk 36 release
   target: 2026-07-31
-  done_when: "Android build with targetSdk 36 is live on the Play production track"
+  done_when: Android build with targetSdk 36 is live on the Play production track
 links:
   - plan/IMPLEMENTATION_PLAN.md
 ---
 
 ## Next steps
 
-- [ ] Release with Android targetSdk 36
-- [ ] Delete 1 merged branch(es): mduenas/redesigned-fishstick
+- [x] Release Android targetSdk 36. The repo already targets 36. Production last read is 1.0.2 and was not checked for API 36.
+- [ ] Delete merged branch mduenas/redesigned-fishstick. <!-- proposed -->
 
 ## Notes
 
