@@ -24,6 +24,7 @@ import cafe.adriel.voyager.navigator.currentOrThrow
 import cafe.adriel.voyager.core.lifecycle.LifecycleEffect
 import com.markduenas.scorekeeper.data.models.Scoreboard
 import com.markduenas.scorekeeper.data.models.Template
+import com.markduenas.scorekeeper.presentation.components.formatScore
 import com.markduenas.scorekeeper.presentation.viewmodel.HomeViewModel
 import kotlinx.datetime.Instant
 import kotlinx.datetime.TimeZone
@@ -235,12 +236,7 @@ fun EmptyState() {
     }
 }
 
-fun formatScoreCompact(score: Double): String {
-    if (score == score.toLong().toDouble()) return score.toLong().toString()
-    val s = score.toString()
-    val dot = s.indexOf('.')
-    return if (dot < 0 || s.length <= dot + 2) s else s.substring(0, dot + 2)
-}
+fun formatScoreCompact(score: Double): String = formatScore(score)
 
 fun formatTimestamp(epochMs: Long): String {
     return try {
