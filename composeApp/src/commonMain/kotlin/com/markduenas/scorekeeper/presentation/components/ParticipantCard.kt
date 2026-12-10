@@ -140,7 +140,13 @@ fun IncrementButtonsRow(
 
 fun formatScore(score: Double): String {
     if (score == score.toLong().toDouble()) return score.toLong().toString()
-    val s = score.toString()
-    val dot = s.indexOf('.')
-    return if (dot < 0 || s.length <= dot + 2) s else s.substring(0, dot + 2)
+    // Work in whole tenths instead of Double.toString(), which can give float noise
+    // (0.3 - 0.1 = 0.19999999999999998) or scientific notation (5.55E-17, 1.23E7).
+    // Rounding to millionths first removes the noise; tenths are then cut, not rounded.
+    val tenths = kotlin.math.round(score * 1_000_000).toLong() / 100_000
+    val whole = tenths / 10
+    val fraction = kotlin.math.abs(tenths % 10)
+    if (fraction == 0L) return whole.toString()
+    val sign = if (tenths < 0 && whole == 0L) "-" else ""
+    return "$sign$whole.$fraction"
 }
