@@ -54,4 +54,35 @@ class FormatScoreTest {
         assertEquals("12345678.5", formatScore(12_345_678.5))
         assertEquals("-12345678.5", formatScore(-12_345_678.5))
     }
+
+    @Test
+    fun noiseLeftByALargerIntermediateScoreIsIgnored() {
+        // 1000.3 - 1000 = 0.2999999999999545: still float noise, not a real 0.29.
+        assertEquals("0.3", formatScore(1000.3 - 1000))
+        assertEquals("-0.3", formatScore(1000 - 1000.3))
+    }
+
+    @Test
+    fun realDigitsJustBelowATenthAreCutNotRounded() {
+        // Typed values, not noise: keep cutting to one decimal as before this fix.
+        assertEquals("1.2", formatScore(1.2999999))
+        assertEquals("-1.2", formatScore(-1.2999999))
+        assertEquals("0.9", formatScore(0.9999999))
+        assertEquals("-0.9", formatScore(-0.9999999))
+    }
+
+    @Test
+    fun noiseJustBelowAWholeNumberCarriesIntoTheWholePart() {
+        // 0.7 + 0.1 + 0.1 + 0.1 = 0.9999999999999999
+        assertEquals("1", formatScore(0.7 + 0.1 + 0.1 + 0.1))
+        assertEquals("-1", formatScore(-(0.7 + 0.1 + 0.1 + 0.1)))
+    }
+
+    @Test
+    fun veryLargeScoresDoNotOverflow() {
+        assertEquals("10000000000000.5", formatScore(10_000_000_000_000.5))
+        assertEquals("-10000000000000.5", formatScore(-10_000_000_000_000.5))
+        assertEquals("1000000000000000", formatScore(1e15))
+        assertEquals("-9007199254740992", formatScore(-9_007_199_254_740_992.0))
+    }
 }
