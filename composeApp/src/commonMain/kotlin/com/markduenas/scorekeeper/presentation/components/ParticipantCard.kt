@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.markduenas.scorekeeper.data.models.Participant
 import androidx.compose.foundation.layout.FlowRow
+import kotlin.math.ulp
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -139,8 +140,19 @@ fun IncrementButtonsRow(
 }
 
 fun formatScore(score: Double): String {
-    if (score == score.toLong().toDouble()) return score.toLong().toString()
-    val s = score.toString()
-    val dot = s.indexOf('.')
-    return if (dot < 0 || s.length <= dot + 2) s else s.substring(0, dot + 2)
+    // Past Long range a Double has no fraction left and toLong() would clamp, so leave it to toString().
+    if (!score.isFinite() || kotlin.math.abs(score) >= Long.MAX_VALUE.toDouble()) return score.toString()
+    // Show one decimal, cut not rounded (1.25 -> "1.2"). Split off the whole part first (exact, no
+    // overflow) instead of using Double.toString(), which gives noise (0.19999999999999998) or
+    // scientific notation (5.55E-17, 1.23E7). Snap to the nearest tenth only when the gap is
+    // float noise: under a billionth, or a few float steps for very large scores.
+    var whole = kotlin.math.truncate(score).toLong()
+    val tenths = (score - whole) * 10
+    val nearest = kotlin.math.round(tenths)
+    val isNoise = kotlin.math.abs(tenths - nearest) / 10 < kotlin.math.max(1e-9, 16 * kotlin.math.abs(score).ulp)
+    var digit = (if (isNoise) nearest else kotlin.math.truncate(tenths)).toLong()
+    if (digit == 10L || digit == -10L) { whole += digit / 10; digit = 0 }
+    if (digit == 0L) return whole.toString()
+    val sign = if (whole == 0L && digit < 0) "-" else ""
+    return "$sign$whole.${kotlin.math.abs(digit)}"
 }
