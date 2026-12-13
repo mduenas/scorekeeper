@@ -22,7 +22,22 @@ plugins {
     alias(libs.plugins.composeCompiler)
     alias(libs.plugins.sqldelight)
     alias(libs.plugins.kotlinSerialization)
-    alias(libs.plugins.googleServices)
+}
+
+// google-services.json is gitignored and not in the repo, so a clean checkout (such as CI)
+// has no copy. Apply the Google Services Gradle plugin only when the file is present.
+// With it present, builds behave as before; without it, the Android app still builds and
+// its unit tests run, just with no Firebase config.
+val hasGoogleServicesConfig = listOf(
+    "google-services.json",
+    "src/google-services.json",
+    "src/debug/google-services.json",
+    "src/release/google-services.json",
+).any { file(it).exists() }
+if (hasGoogleServicesConfig) {
+    apply(plugin = libs.plugins.googleServices.get().pluginId)
+} else {
+    logger.warn("composeApp: google-services.json not found; Google Services Gradle plugin not applied.")
 }
 
 kotlin {
