@@ -10,6 +10,8 @@ import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -20,9 +22,14 @@ import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import com.markduenas.scorekeeper.data.models.ScoringMode
 import com.markduenas.scorekeeper.data.models.Template
+import com.markduenas.scorekeeper.data.models.toWinCondition
 import com.markduenas.scorekeeper.data.repository.ScorekeeperRepository
 import org.koin.compose.koinInject
-import kotlin.random.Random
+
+private val IncrementsCsvSaver = Saver<List<Double>, String>(
+    save = { encodeIncrementsCsv(it) },
+    restore = { decodeIncrementsCsv(it) }
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 class NewTemplateScreen : Screen {
@@ -31,16 +38,22 @@ class NewTemplateScreen : Screen {
         val navigator = LocalNavigator.currentOrThrow
         val repository: ScorekeeperRepository = koinInject()
 
-        var name by remember { mutableStateOf("") }
-        var playerCountStr by remember { mutableStateOf("2") }
-        var scoringMode by remember { mutableStateOf(ScoringMode.HIGHEST_WINS) }
-        var buttonInput by remember { mutableStateOf("") }
-        var customIncrements by remember { mutableStateOf(emptyList<Double>()) }
+        var name by rememberSaveable { mutableStateOf("") }
+        var playerCountStr by rememberSaveable { mutableStateOf("2") }
+        var scoringModeName by rememberSaveable { mutableStateOf(ScoringMode.HIGHEST_WINS.name) }
+        var buttonInput by rememberSaveable { mutableStateOf("") }
+        var customIncrements by rememberSaveable(stateSaver = IncrementsCsvSaver) {
+            mutableStateOf(emptyList<Double>())
+        }
+        var saving by rememberSaveable { mutableStateOf(false) }
 
-        val playerCount = playerCountStr.toIntOrNull() ?: 2
-        val isNameValid = name.isNotBlank()
-        val isPlayerCountValid = playerCount in 1..100
-        val isFormValid = isNameValid && isPlayerCountValid
+        val scoringMode = ScoringMode.entries.firstOrNull { it.name == scoringModeName }
+            ?: ScoringMode.HIGHEST_WINS
+        val parsedPlayerCount = parsePlayerCount(playerCountStr)
+        val isPlayerCountInvalid = parsedPlayerCount == null
+        val isFormValid = isTemplateFormValid(name, playerCountStr)
+        val incrementError = validateIncrementInput(buttonInput, customIncrements)
+        val canAddIncrement = buttonInput.isNotBlank() && incrementError == null
 
         Scaffold(
             topBar = {
@@ -76,11 +89,17 @@ class NewTemplateScreen : Screen {
                     OutlinedTextField(
                         value = playerCountStr,
                         onValueChange = { newValue ->
-                            if (newValue.all { it.isDigit() }) {
+                            if (isValidPlayerCountInput(newValue)) {
                                 playerCountStr = newValue
                             }
                         },
                         label = { Text("Default Player Count (1-100)") },
+                        isError = isPlayerCountInvalid,
+                        supportingText = if (isPlayerCountInvalid) {
+                            { Text("Enter a whole number from $MIN_PLAYER_COUNT to $MAX_PLAYER_COUNT") }
+                        } else {
+                            null
+                        },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true
@@ -96,7 +115,10 @@ class NewTemplateScreen : Screen {
                             ScoringMode.NO_WINNER to "No winner tracking"
                         ).forEach { (mode, label) ->
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                RadioButton(selected = scoringMode == mode, onClick = { scoringMode = mode })
+                                RadioButton(
+                                    selected = scoringMode == mode,
+                                    onClick = { scoringModeName = mode.name }
+                                )
                                 Text(label)
                             }
                         }
@@ -122,19 +144,25 @@ class NewTemplateScreen : Screen {
                             onValueChange = { buttonInput = it },
                             label = { Text("Button value") },
                             placeholder = { Text("e.g. 5") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            isError = incrementError != null,
+                            supportingText = incrementError?.let { error ->
+                                { Text(incrementErrorMessage(error)) }
+                            },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             modifier = Modifier.weight(1f),
                             singleLine = true
                         )
                         Button(
                             onClick = {
-                                val value = buttonInput.toDoubleOrNull()
-                                if (value != null && value > 0 && value !in customIncrements && customIncrements.size < 10) {
-                                    customIncrements = customIncrements + value
-                                    buttonInput = ""
+                                when (val result = addIncrement(customIncrements, buttonInput)) {
+                                    is AddIncrementResult.Added -> {
+                                        customIncrements = result.increments
+                                        buttonInput = ""
+                                    }
+                                    is AddIncrementResult.Rejected -> Unit
                                 }
                             },
-                            enabled = buttonInput.toDoubleOrNull()?.let { it > 0 && customIncrements.size < 10 } == true
+                            enabled = canAddIncrement
                         ) {
                             Icon(Icons.Default.Add, contentDescription = "Add Button")
                         }
@@ -176,20 +204,25 @@ class NewTemplateScreen : Screen {
                     Spacer(Modifier.height(8.dp))
                     Button(
                         onClick = {
-                            val templateId = (1..16).map { "abcdefghijklmnopqrstuvwxyz0123456789"[Random.nextInt(36)] }.joinToString("")
+                            if (saving) return@Button
+                            val count = parsedPlayerCount ?: return@Button
+                            saving = true
+                            val sortedIncrements = customIncrements.sorted()
                             val template = Template(
-                                id = templateId,
+                                id = generateId(),
                                 name = name.trim(),
                                 category = "My Templates",
-                                defaultParticipantCount = playerCount,
+                                defaultParticipantCount = count,
                                 scoringMode = scoringMode,
-                                customIncrements = customIncrements,
+                                defaultIncrement = selectDefaultIncrement(sortedIncrements),
+                                customIncrements = sortedIncrements,
+                                winCondition = scoringMode.toWinCondition(),
                                 isUserCreated = true
                             )
                             repository.saveUserTemplate(template)
                             navigator.pop()
                         },
-                        enabled = isFormValid,
+                        enabled = isFormValid && !saving,
                         modifier = Modifier.fillMaxWidth().height(52.dp)
                     ) {
                         Text("Save Template", fontWeight = FontWeight.Bold)

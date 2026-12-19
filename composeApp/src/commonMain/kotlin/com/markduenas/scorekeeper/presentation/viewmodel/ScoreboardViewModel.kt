@@ -7,6 +7,7 @@ import com.markduenas.scorekeeper.data.repository.FirestoreRepository
 import com.markduenas.scorekeeper.data.repository.ScorekeeperRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import com.markduenas.scorekeeper.currentTimeMs
 import kotlin.random.Random
@@ -20,6 +21,37 @@ data class ScoreboardUiState(
     val templateSaved: Boolean = false,
     val templateShareError: String? = null
 )
+
+fun normalizeScoreboardName(raw: String): String? =
+    raw.trim().takeIf { it.isNotEmpty() }
+
+/**
+ * Determines the current unique winner for [scoreboard], or `null` if there is none.
+ *
+ * Returns `null` when:
+ * - [scoreboard] is null or has no participants.
+ * - [Scoreboard.winCondition] is [WinCondition.NONE] or [Scoreboard.scoringMode] is [ScoringMode.NO_WINNER].
+ * - All participants are still at `0.0` (prevents an immediate false winner popup at game start).
+ * - Two or more participants are tied for the winning score.
+ */
+fun detectWinner(scoreboard: Scoreboard?): Participant? {
+    if (scoreboard == null) return null
+    if (scoreboard.winCondition == WinCondition.NONE) return null
+    val participants = scoreboard.participants
+    if (participants.isEmpty()) return null
+    if (participants.all { it.score == 0.0 }) return null
+    return when (scoreboard.scoringMode) {
+        ScoringMode.HIGHEST_WINS -> {
+            val bestScore = participants.maxOf { it.score }
+            participants.filter { it.score == bestScore }.singleOrNull()
+        }
+        ScoringMode.LOWEST_WINS -> {
+            val bestScore = participants.minOf { it.score }
+            participants.filter { it.score == bestScore }.singleOrNull()
+        }
+        ScoringMode.NO_WINNER -> null
+    }
+}
 
 class ScoreboardViewModel(
     private val repository: ScorekeeperRepository,
@@ -105,26 +137,18 @@ class ScoreboardViewModel(
     }
 
     fun renameScoreboard(name: String) {
+        val clean = normalizeScoreboardName(name) ?: return
         screenModelScope.launch {
-            repository.renameScoreboard(scoreboardId, name)
-            load()
+            repository.renameScoreboard(scoreboardId, clean)
+            _uiState.update { state ->
+                state.copy(scoreboard = state.scoreboard?.copy(name = clean))
+            }
         }
     }
 
     fun dismissWinnerDialog() {
         _uiState.value.winner?.id?.let { dismissedWinnerIds.add(it) }
         _uiState.value = _uiState.value.copy(showWinnerDialog = false)
-    }
-
-    private fun detectWinner(scoreboard: Scoreboard?): Participant? {
-        if (scoreboard == null) return null
-        if (scoreboard.winCondition == WinCondition.NONE) return null
-        if (scoreboard.participants.isEmpty()) return null
-        return when (scoreboard.scoringMode) {
-            ScoringMode.HIGHEST_WINS -> scoreboard.participants.maxByOrNull { it.score }
-            ScoringMode.LOWEST_WINS -> scoreboard.participants.minByOrNull { it.score }
-            ScoringMode.NO_WINNER -> null
-        }
     }
 
     private fun generateId(): String =

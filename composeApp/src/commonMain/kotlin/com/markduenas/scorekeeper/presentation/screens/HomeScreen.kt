@@ -97,7 +97,7 @@ class HomeScreen : Screen {
                     Spacer(Modifier.height(4.dp))
                     if (userTemplates.isNotEmpty()) {
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(userTemplates) { template ->
+                            items(userTemplates, key = { it.id }) { template ->
                                 InputChip(
                                     selected = false,
                                     onClick = { navigator.push(NewScoreboardScreen(template.id, isUserTemplate = true)) },
@@ -127,7 +127,7 @@ class HomeScreen : Screen {
                         Text("Community Templates", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                         Spacer(Modifier.height(4.dp))
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(communityTemplates) { template ->
+                            items(communityTemplates, key = { it.id }) { template ->
                                 SuggestionChip(
                                     onClick = { navigator.push(NewScoreboardScreen(template.id, isCommunityTemplate = true)) },
                                     label = { Text(template.name) }
@@ -142,7 +142,7 @@ class HomeScreen : Screen {
                         Text("Recent", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(4.dp))
                     }
-                    items(state.recentScoreboards) { sb ->
+                    items(state.recentScoreboards, key = { it.id }) { sb ->
                         ScoreboardCard(
                             scoreboard = sb,
                             onClick = { navigator.push(ScoreboardScreen(sb.id)) },
