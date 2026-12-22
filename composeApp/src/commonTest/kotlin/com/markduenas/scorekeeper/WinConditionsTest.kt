@@ -100,7 +100,7 @@ class WinConditionsTest {
         assertEquals(WinCondition.HIGHEST_SCORE, resolveWinCondition(legacyHighest, true, ScoringMode.HIGHEST_WINS))
         assertEquals(WinCondition.LOWEST_SCORE, resolveWinCondition(legacyLowest, true, ScoringMode.LOWEST_WINS))
         assertEquals(WinCondition.LOWEST_SCORE, resolveWinCondition(legacyHighest, true, ScoringMode.LOWEST_WINS))
-        assertEquals(WinCondition.HIGHEST_SCORE, resolveWinCondition(legacyLowest, true, ScoringMode.LOWEST_WINS))
+        assertEquals(WinCondition.HIGHEST_SCORE, resolveWinCondition(legacyLowest, true, ScoringMode.HIGHEST_WINS))
     }
 
     @Test
