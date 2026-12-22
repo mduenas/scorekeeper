@@ -9,26 +9,13 @@ fun ScoringMode.toWinCondition(): WinCondition = when (this) {
 /**
  * Resolves the [WinCondition] for a new [Scoreboard] started from [template].
  *
- * - If [selectedMode] is [ScoringMode.NO_WINNER], always returns [WinCondition.NONE].
- * - If [template] is null, derives the condition from [selectedMode].
- * - If the user overrode the template's scoring mode radio button
- *   ([selectedMode] != [template.scoringMode]), derives from [selectedMode]
- *   instead of keeping a stale [Template.winCondition].
- * - Otherwise preserves [Template.winCondition] when it is not [WinCondition.NONE].
- *   When [Template.winCondition] is [WinCondition.NONE]:
- *   - Legacy user/community templates saved before `winCondition` was persisted are
- *     backfilled via [ScoringMode.toWinCondition].
- *   - Built-in templates that intentionally use [WinCondition.NONE] (e.g. `blank`,
- *     `counter`) remain [WinCondition.NONE].
+ * The result always agrees with [selectedMode], the radio option the user sees. [template]'s
+ * own condition is kept only when its mode still matches and it names a condition.
  */
-fun resolveWinCondition(
-    template: Template?,
-    templateIsUserOwned: Boolean,
-    selectedMode: ScoringMode
-): WinCondition {
-    if (selectedMode == ScoringMode.NO_WINNER) return WinCondition.NONE
-    if (template == null) return selectedMode.toWinCondition()
-    if (selectedMode != template.scoringMode) return selectedMode.toWinCondition()
-    if (template.winCondition != WinCondition.NONE) return template.winCondition
-    return if (templateIsUserOwned) selectedMode.toWinCondition() else WinCondition.NONE
+fun resolveWinCondition(template: Template?, selectedMode: ScoringMode): WinCondition {
+    val templateCondition = template?.winCondition ?: WinCondition.NONE
+    val keepTemplate = template?.scoringMode == selectedMode &&
+        selectedMode != ScoringMode.NO_WINNER &&
+        templateCondition != WinCondition.NONE
+    return if (keepTemplate) templateCondition else selectedMode.toWinCondition()
 }

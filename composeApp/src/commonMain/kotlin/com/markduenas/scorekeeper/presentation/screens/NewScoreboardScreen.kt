@@ -163,11 +163,7 @@ class NewScoreboardScreen(
                                 customIncrements = template?.customIncrements ?: emptyList(),
                                 structureType = template?.structureType ?: StructureType.NONE,
                                 structureLabel = template?.structureLabel ?: "Round",
-                                winCondition = resolveWinCondition(
-                                    template = template,
-                                    templateIsUserOwned = isUserTemplate || isCommunityTemplate,
-                                    selectedMode = scoringMode
-                                ),
+                                winCondition = resolveWinCondition(template, scoringMode),
                                 participants = participants
                             )
                             repository.saveScoreboard(scoreboard)

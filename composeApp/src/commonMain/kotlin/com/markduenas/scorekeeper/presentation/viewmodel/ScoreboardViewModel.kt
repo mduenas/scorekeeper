@@ -16,42 +16,12 @@ data class ScoreboardUiState(
     val scoreboard: Scoreboard? = null,
     val scoreEvents: List<ScoreEvent> = emptyList(),
     val isLoading: Boolean = false,
-    val winner: Participant? = null,
-    val showWinnerDialog: Boolean = false,
     val templateSaved: Boolean = false,
     val templateShareError: String? = null
 )
 
 fun normalizeScoreboardName(raw: String): String? =
     raw.trim().takeIf { it.isNotEmpty() }
-
-/**
- * Determines the current unique winner for [scoreboard], or `null` if there is none.
- *
- * Returns `null` when:
- * - [scoreboard] is null or has no participants.
- * - [Scoreboard.winCondition] is [WinCondition.NONE] or [Scoreboard.scoringMode] is [ScoringMode.NO_WINNER].
- * - All participants are still at `0.0` (prevents an immediate false winner popup at game start).
- * - Two or more participants are tied for the winning score.
- */
-fun detectWinner(scoreboard: Scoreboard?): Participant? {
-    if (scoreboard == null) return null
-    if (scoreboard.winCondition == WinCondition.NONE) return null
-    val participants = scoreboard.participants
-    if (participants.isEmpty()) return null
-    if (participants.all { it.score == 0.0 }) return null
-    return when (scoreboard.scoringMode) {
-        ScoringMode.HIGHEST_WINS -> {
-            val bestScore = participants.maxOf { it.score }
-            participants.filter { it.score == bestScore }.singleOrNull()
-        }
-        ScoringMode.LOWEST_WINS -> {
-            val bestScore = participants.minOf { it.score }
-            participants.filter { it.score == bestScore }.singleOrNull()
-        }
-        ScoringMode.NO_WINNER -> null
-    }
-}
 
 class ScoreboardViewModel(
     private val repository: ScorekeeperRepository,
@@ -62,9 +32,6 @@ class ScoreboardViewModel(
     private val _uiState = MutableStateFlow(ScoreboardUiState())
     val uiState: StateFlow<ScoreboardUiState> = _uiState
 
-    // Track winner IDs that the user has already dismissed so we don't re-show
-    private val dismissedWinnerIds = mutableSetOf<String>()
-
     init {
         load()
     }
@@ -74,13 +41,9 @@ class ScoreboardViewModel(
             _uiState.value = _uiState.value.copy(isLoading = true)
             val scoreboard = repository.getScoreboard(scoreboardId)
             val events = repository.getScoreEvents(scoreboardId)
-            val winner = detectWinner(scoreboard)
-            val showDialog = winner != null && winner.id !in dismissedWinnerIds
             _uiState.value = ScoreboardUiState(
                 scoreboard = scoreboard,
-                scoreEvents = events,
-                winner = winner,
-                showWinnerDialog = showDialog
+                scoreEvents = events
             )
         }
     }
@@ -144,11 +107,6 @@ class ScoreboardViewModel(
                 state.copy(scoreboard = state.scoreboard?.copy(name = clean))
             }
         }
-    }
-
-    fun dismissWinnerDialog() {
-        _uiState.value.winner?.id?.let { dismissedWinnerIds.add(it) }
-        _uiState.value = _uiState.value.copy(showWinnerDialog = false)
     }
 
     private fun generateId(): String =

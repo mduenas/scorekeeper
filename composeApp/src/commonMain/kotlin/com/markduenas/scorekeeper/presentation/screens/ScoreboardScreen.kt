@@ -75,18 +75,6 @@ class ScoreboardScreen(private val scoreboardId: String) : Screen {
             return
         }
 
-        // Winner dialog
-        if (state.showWinnerDialog && state.winner != null) {
-            WinnerDialog(
-                winner = state.winner!!,
-                onContinue = { viewModel.dismissWinnerDialog() },
-                onNewGame = {
-                    viewModel.dismissWinnerDialog()
-                    navigator.popUntilRoot()
-                }
-            )
-        }
-
         customScoreTarget?.let { participant ->
             CustomScoreDialog(
                 participant = participant,
@@ -246,45 +234,6 @@ class ScoreboardScreen(private val scoreboardId: String) : Screen {
             }
         }
     }
-}
-
-@Composable
-fun WinnerDialog(
-    winner: Participant,
-    onContinue: () -> Unit,
-    onNewGame: () -> Unit
-) {
-    AlertDialog(
-        onDismissRequest = onContinue,
-        icon = {
-            Text("🏆", fontSize = 48.sp)
-        },
-        title = {
-            Text(
-                text = "${winner.name} Wins!",
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth()
-            )
-        },
-        text = {
-            Text(
-                text = "Final score: ${formatScore(winner.score)}",
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth()
-            )
-        },
-        confirmButton = {
-            Button(onClick = onNewGame) {
-                Text("New Game")
-            }
-        },
-        dismissButton = {
-            OutlinedButton(onClick = onContinue) {
-                Text("Continue")
-            }
-        }
-    )
 }
 
 @Composable

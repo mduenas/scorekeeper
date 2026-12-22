@@ -32,17 +32,17 @@ class WinConditionsTest {
             isUserCreated = true
         )
 
-        assertEquals(WinCondition.NONE, resolveWinCondition(null, false, ScoringMode.NO_WINNER))
-        assertEquals(WinCondition.NONE, resolveWinCondition(boardGame, false, ScoringMode.NO_WINNER))
-        assertEquals(WinCondition.NONE, resolveWinCondition(cribbage, false, ScoringMode.NO_WINNER))
-        assertEquals(WinCondition.NONE, resolveWinCondition(userTemplate, true, ScoringMode.NO_WINNER))
+        assertEquals(WinCondition.NONE, resolveWinCondition(null, ScoringMode.NO_WINNER))
+        assertEquals(WinCondition.NONE, resolveWinCondition(boardGame, ScoringMode.NO_WINNER))
+        assertEquals(WinCondition.NONE, resolveWinCondition(cribbage, ScoringMode.NO_WINNER))
+        assertEquals(WinCondition.NONE, resolveWinCondition(userTemplate, ScoringMode.NO_WINNER))
     }
 
     @Test
     fun nullTemplateDerivesFromSelectedMode() {
-        assertEquals(WinCondition.HIGHEST_SCORE, resolveWinCondition(null, false, ScoringMode.HIGHEST_WINS))
-        assertEquals(WinCondition.LOWEST_SCORE, resolveWinCondition(null, false, ScoringMode.LOWEST_WINS))
-        assertEquals(WinCondition.NONE, resolveWinCondition(null, false, ScoringMode.NO_WINNER))
+        assertEquals(WinCondition.HIGHEST_SCORE, resolveWinCondition(null, ScoringMode.HIGHEST_WINS))
+        assertEquals(WinCondition.LOWEST_SCORE, resolveWinCondition(null, ScoringMode.LOWEST_WINS))
+        assertEquals(WinCondition.NONE, resolveWinCondition(null, ScoringMode.NO_WINNER))
     }
 
     @Test
@@ -59,10 +59,10 @@ class WinConditionsTest {
             isUserCreated = true
         )
 
-        assertEquals(WinCondition.LOWEST_SCORE, resolveWinCondition(cribbage, false, ScoringMode.LOWEST_WINS))
-        assertEquals(WinCondition.HIGHEST_SCORE, resolveWinCondition(uno, false, ScoringMode.HIGHEST_WINS))
-        assertEquals(WinCondition.LOWEST_SCORE, resolveWinCondition(blank, false, ScoringMode.LOWEST_WINS))
-        assertEquals(WinCondition.LOWEST_SCORE, resolveWinCondition(userFirstToTarget, true, ScoringMode.LOWEST_WINS))
+        assertEquals(WinCondition.LOWEST_SCORE, resolveWinCondition(cribbage, ScoringMode.LOWEST_WINS))
+        assertEquals(WinCondition.HIGHEST_SCORE, resolveWinCondition(uno, ScoringMode.HIGHEST_WINS))
+        assertEquals(WinCondition.LOWEST_SCORE, resolveWinCondition(blank, ScoringMode.LOWEST_WINS))
+        assertEquals(WinCondition.LOWEST_SCORE, resolveWinCondition(userFirstToTarget, ScoringMode.LOWEST_WINS))
     }
 
     @Test
@@ -72,14 +72,14 @@ class WinConditionsTest {
         val cribbage = BuiltInTemplates.all.first { it.id == "cribbage" }
         val uno = BuiltInTemplates.all.first { it.id == "uno" }
 
-        assertEquals(WinCondition.NONE, resolveWinCondition(blank, false, ScoringMode.HIGHEST_WINS))
-        assertEquals(WinCondition.NONE, resolveWinCondition(counter, false, ScoringMode.HIGHEST_WINS))
-        assertEquals(WinCondition.FIRST_TO_TARGET, resolveWinCondition(cribbage, false, ScoringMode.HIGHEST_WINS))
-        assertEquals(WinCondition.LOWEST_SCORE, resolveWinCondition(uno, false, ScoringMode.LOWEST_WINS))
+        assertEquals(WinCondition.HIGHEST_SCORE, resolveWinCondition(blank, ScoringMode.HIGHEST_WINS))
+        assertEquals(WinCondition.HIGHEST_SCORE, resolveWinCondition(counter, ScoringMode.HIGHEST_WINS))
+        assertEquals(WinCondition.FIRST_TO_TARGET, resolveWinCondition(cribbage, ScoringMode.HIGHEST_WINS))
+        assertEquals(WinCondition.LOWEST_SCORE, resolveWinCondition(uno, ScoringMode.LOWEST_WINS))
     }
 
     @Test
-    fun legacyUserOwnedTemplatesWithNoneBackfillFromMode() {
+    fun userTemplatesWithNoneFollowTheSelectedMode() {
         val legacyHighest = Template(
             id = "legacy-hi",
             name = "Legacy Highest",
@@ -97,10 +97,10 @@ class WinConditionsTest {
             isUserCreated = true
         )
 
-        assertEquals(WinCondition.HIGHEST_SCORE, resolveWinCondition(legacyHighest, true, ScoringMode.HIGHEST_WINS))
-        assertEquals(WinCondition.LOWEST_SCORE, resolveWinCondition(legacyLowest, true, ScoringMode.LOWEST_WINS))
-        assertEquals(WinCondition.LOWEST_SCORE, resolveWinCondition(legacyHighest, true, ScoringMode.LOWEST_WINS))
-        assertEquals(WinCondition.HIGHEST_SCORE, resolveWinCondition(legacyLowest, true, ScoringMode.HIGHEST_WINS))
+        assertEquals(WinCondition.HIGHEST_SCORE, resolveWinCondition(legacyHighest, ScoringMode.HIGHEST_WINS))
+        assertEquals(WinCondition.LOWEST_SCORE, resolveWinCondition(legacyLowest, ScoringMode.LOWEST_WINS))
+        assertEquals(WinCondition.LOWEST_SCORE, resolveWinCondition(legacyHighest, ScoringMode.LOWEST_WINS))
+        assertEquals(WinCondition.HIGHEST_SCORE, resolveWinCondition(legacyLowest, ScoringMode.HIGHEST_WINS))
     }
 
     @Test
@@ -114,7 +114,7 @@ class WinConditionsTest {
             isUserCreated = true
         )
 
-        assertEquals(WinCondition.FIRST_TO_TARGET, resolveWinCondition(custom, true, ScoringMode.HIGHEST_WINS))
+        assertEquals(WinCondition.FIRST_TO_TARGET, resolveWinCondition(custom, ScoringMode.HIGHEST_WINS))
     }
 
     @Test
