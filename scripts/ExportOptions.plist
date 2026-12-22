@@ -13,7 +13,7 @@
     <key>provisioningProfiles</key>
     <dict>
         <key>com.markduenas.scorekeeper</key>
-        <string>com.markduenas.scorekeeper AppStore</string>
+        <string>com.markduenas.scorekeeper AppStore 1797978290</string>
     </dict>
     <key>uploadBitcode</key>
     <false/>

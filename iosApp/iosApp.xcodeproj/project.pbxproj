@@ -350,7 +350,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				PROVISIONING_PROFILE_SPECIFIER = "com.markduenas.scorekeeper AppStore";
+				PROVISIONING_PROFILE_SPECIFIER = "com.markduenas.scorekeeper AppStore 1797978290";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
