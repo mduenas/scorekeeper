@@ -12,6 +12,7 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -32,6 +33,7 @@ import com.markduenas.scorekeeper.presentation.components.IncrementButtonsRow
 import com.markduenas.scorekeeper.presentation.components.ParticipantCard
 import com.markduenas.scorekeeper.presentation.components.formatScore
 import com.markduenas.scorekeeper.presentation.viewmodel.ScoreboardViewModel
+import com.markduenas.scorekeeper.presentation.viewmodel.normalizeScoreboardName
 import com.markduenas.scorekeeper.currentTimeMs
 import kotlinx.datetime.Instant
 import kotlinx.datetime.TimeZone
@@ -48,7 +50,7 @@ class ScoreboardScreen(private val scoreboardId: String) : Screen {
         var showMenu by remember { mutableStateOf(false) }
         var customScoreTarget by remember { mutableStateOf<Participant?>(null) }
         var showSaveTemplateDialog by remember { mutableStateOf(false) }
-        var showRenameDialog by remember { mutableStateOf(false) }
+        var showRenameDialog by rememberSaveable { mutableStateOf(false) }
         val snackbarHostState = remember { SnackbarHostState() }
 
         // Show feedback when template is saved or Firebase share fails
@@ -71,18 +73,6 @@ class ScoreboardScreen(private val scoreboardId: String) : Screen {
                 CircularProgressIndicator()
             }
             return
-        }
-
-        // Winner dialog
-        if (state.showWinnerDialog && state.winner != null) {
-            WinnerDialog(
-                winner = state.winner!!,
-                onContinue = { viewModel.dismissWinnerDialog() },
-                onNewGame = {
-                    viewModel.dismissWinnerDialog()
-                    navigator.popUntilRoot()
-                }
-            )
         }
 
         customScoreTarget?.let { participant ->
@@ -244,45 +234,6 @@ class ScoreboardScreen(private val scoreboardId: String) : Screen {
             }
         }
     }
-}
-
-@Composable
-fun WinnerDialog(
-    winner: Participant,
-    onContinue: () -> Unit,
-    onNewGame: () -> Unit
-) {
-    AlertDialog(
-        onDismissRequest = onContinue,
-        icon = {
-            Text("🏆", fontSize = 48.sp)
-        },
-        title = {
-            Text(
-                text = "${winner.name} Wins!",
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth()
-            )
-        },
-        text = {
-            Text(
-                text = "Final score: ${formatScore(winner.score)}",
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth()
-            )
-        },
-        confirmButton = {
-            Button(onClick = onNewGame) {
-                Text("New Game")
-            }
-        },
-        dismissButton = {
-            OutlinedButton(onClick = onContinue) {
-                Text("Continue")
-            }
-        }
-    )
 }
 
 @Composable
@@ -523,7 +474,8 @@ fun RenameScoreboardDialog(
     onRename: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var name by remember { mutableStateOf(currentName) }
+    var name by rememberSaveable(currentName) { mutableStateOf(currentName) }
+    val normalizedName = normalizeScoreboardName(name)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Rename Scoreboard") },
@@ -537,7 +489,10 @@ fun RenameScoreboardDialog(
             )
         },
         confirmButton = {
-            Button(onClick = { onRename(name.trim()) }) { Text("Save") }
+            Button(
+                onClick = { normalizedName?.let(onRename) },
+                enabled = normalizedName != null
+            ) { Text("Save") }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text("Cancel") }

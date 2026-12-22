@@ -7,6 +7,7 @@ import com.markduenas.scorekeeper.data.repository.FirestoreRepository
 import com.markduenas.scorekeeper.data.repository.ScorekeeperRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import com.markduenas.scorekeeper.currentTimeMs
 import kotlin.random.Random
@@ -15,11 +16,12 @@ data class ScoreboardUiState(
     val scoreboard: Scoreboard? = null,
     val scoreEvents: List<ScoreEvent> = emptyList(),
     val isLoading: Boolean = false,
-    val winner: Participant? = null,
-    val showWinnerDialog: Boolean = false,
     val templateSaved: Boolean = false,
     val templateShareError: String? = null
 )
+
+fun normalizeScoreboardName(raw: String): String? =
+    raw.trim().takeIf { it.isNotEmpty() }
 
 class ScoreboardViewModel(
     private val repository: ScorekeeperRepository,
@@ -30,9 +32,6 @@ class ScoreboardViewModel(
     private val _uiState = MutableStateFlow(ScoreboardUiState())
     val uiState: StateFlow<ScoreboardUiState> = _uiState
 
-    // Track winner IDs that the user has already dismissed so we don't re-show
-    private val dismissedWinnerIds = mutableSetOf<String>()
-
     init {
         load()
     }
@@ -42,13 +41,9 @@ class ScoreboardViewModel(
             _uiState.value = _uiState.value.copy(isLoading = true)
             val scoreboard = repository.getScoreboard(scoreboardId)
             val events = repository.getScoreEvents(scoreboardId)
-            val winner = detectWinner(scoreboard)
-            val showDialog = winner != null && winner.id !in dismissedWinnerIds
             _uiState.value = ScoreboardUiState(
                 scoreboard = scoreboard,
-                scoreEvents = events,
-                winner = winner,
-                showWinnerDialog = showDialog
+                scoreEvents = events
             )
         }
     }
@@ -105,25 +100,12 @@ class ScoreboardViewModel(
     }
 
     fun renameScoreboard(name: String) {
+        val clean = normalizeScoreboardName(name) ?: return
         screenModelScope.launch {
-            repository.renameScoreboard(scoreboardId, name)
-            load()
-        }
-    }
-
-    fun dismissWinnerDialog() {
-        _uiState.value.winner?.id?.let { dismissedWinnerIds.add(it) }
-        _uiState.value = _uiState.value.copy(showWinnerDialog = false)
-    }
-
-    private fun detectWinner(scoreboard: Scoreboard?): Participant? {
-        if (scoreboard == null) return null
-        if (scoreboard.winCondition == WinCondition.NONE) return null
-        if (scoreboard.participants.isEmpty()) return null
-        return when (scoreboard.scoringMode) {
-            ScoringMode.HIGHEST_WINS -> scoreboard.participants.maxByOrNull { it.score }
-            ScoringMode.LOWEST_WINS -> scoreboard.participants.minByOrNull { it.score }
-            ScoringMode.NO_WINNER -> null
+            repository.renameScoreboard(scoreboardId, clean)
+            _uiState.update { state ->
+                state.copy(scoreboard = state.scoreboard?.copy(name = clean))
+            }
         }
     }
 
