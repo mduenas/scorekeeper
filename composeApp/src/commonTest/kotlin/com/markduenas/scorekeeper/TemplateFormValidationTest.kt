@@ -39,7 +39,6 @@ class TemplateFormValidationTest {
         assertNull(parsePlayerCount("2a"))
         assertNull(parsePlayerCount("abc"))
         assertNull(parsePlayerCount(" 2 "))
-        assertNull(parsePlayerCount("١٢")) // Arabic-Indic digits
         assertNull(parsePlayerCount("999999999999"))
     }
 
@@ -50,7 +49,27 @@ class TemplateFormValidationTest {
         assertTrue(isValidPlayerCountInput("100"))
         assertFalse(isValidPlayerCountInput("1000"))
         assertFalse(isValidPlayerCountInput("12a"))
-        assertFalse(isValidPlayerCountInput("١٢"))
+    }
+
+    @Test
+    fun parsePlayerCountAcceptsLocalizedDigits() {
+        assertTrue(isValidPlayerCountInput("١٢"))
+        assertEquals(12, parsePlayerCount("١٢")) // Arabic-Indic digits
+    }
+
+    @Test
+    fun incrementsAcceptLocalizedDecimalInput() {
+        assertEquals(0.5, parseIncrement("0,5"))
+        assertEquals(0.125, parseIncrement("0,125"))
+        assertEquals(2.5, parseIncrement("٢٫٥"))
+        assertNull(validateIncrementInput("0,5", emptyList()))
+        assertEquals(AddIncrementResult.Added(listOf(0.5)), addIncrement(emptyList(), "0,5"))
+    }
+
+    @Test
+    fun incrementsRejectThousandsSeparators() {
+        assertNull(parseIncrement("1,000"))
+        assertEquals(IncrementError.INVALID_VALUE, validateIncrementInput("1,000", emptyList()))
     }
 
     @Test
