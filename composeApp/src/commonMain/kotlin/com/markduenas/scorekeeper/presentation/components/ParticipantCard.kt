@@ -4,25 +4,46 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.markduenas.scorekeeper.data.models.Participant
+import com.markduenas.scorekeeper.data.models.Standing
+import com.markduenas.scorekeeper.data.models.ordinal
+import com.markduenas.scorekeeper.data.models.placeDescription
 import androidx.compose.foundation.layout.FlowRow
 import kotlin.math.ulp
+
+@Composable
+fun PlaceLabel(standing: Standing, modifier: Modifier = Modifier) {
+    val isLeader = standing.place == 1
+    val label = if (isLeader) "👑 1st" else ordinal(standing.place)
+    val description = placeDescription(standing)
+    Text(
+        text = label,
+        style = MaterialTheme.typography.labelLarge,
+        fontWeight = FontWeight.Bold,
+        color = if (isLeader) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier.clearAndSetSemantics { contentDescription = description }
+    )
+}
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ParticipantCard(
     participant: Participant,
     increment: Double,
-    isLeader: Boolean,
+    standing: Standing?,
     onIncrement: () -> Unit,
     onDecrement: () -> Unit,
     onLongPress: () -> Unit = {},
@@ -31,6 +52,7 @@ fun ParticipantCard(
     modifier: Modifier = Modifier
 ) {
     val cardBorderColor = MaterialTheme.colorScheme.primary
+    val isLeader = standing?.place == 1
 
     Card(
         modifier = modifier.padding(4.dp),
@@ -39,13 +61,14 @@ fun ParticipantCard(
         elevation = CardDefaults.cardElevation(if (isLeader) 8.dp else 2.dp)
     ) {
         Column(
-            modifier = Modifier.padding(16.dp).fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            if (isLeader) {
-                Text("👑", fontSize = 16.sp)
-            }
+            standing?.let { PlaceLabel(it) }
             Text(
                 text = participant.name,
                 style = MaterialTheme.typography.titleMedium,

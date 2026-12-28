@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cafe.adriel.voyager.core.screen.Screen
@@ -25,12 +26,15 @@ import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import com.markduenas.scorekeeper.data.models.Participant
 import com.markduenas.scorekeeper.data.models.Scoreboard
-import com.markduenas.scorekeeper.data.models.ScoringMode
+import com.markduenas.scorekeeper.data.models.Standing
 import com.markduenas.scorekeeper.data.models.StructureType
+import com.markduenas.scorekeeper.data.models.computeStandings
+import com.markduenas.scorekeeper.data.models.rankedForShare
 import com.markduenas.scorekeeper.data.shareText
 import com.markduenas.scorekeeper.presentation.components.CustomScoreDialog
 import com.markduenas.scorekeeper.presentation.components.IncrementButtonsRow
 import com.markduenas.scorekeeper.presentation.components.ParticipantCard
+import com.markduenas.scorekeeper.presentation.components.PlaceLabel
 import com.markduenas.scorekeeper.presentation.components.formatScore
 import com.markduenas.scorekeeper.presentation.viewmodel.ScoreboardViewModel
 import com.markduenas.scorekeeper.presentation.viewmodel.normalizeScoreboardName
@@ -159,14 +163,10 @@ class ScoreboardScreen(private val scoreboardId: String) : Screen {
                                         showMenu = false
                                         val now = Instant.fromEpochMilliseconds(currentTimeMs()).toLocalDateTime(TimeZone.currentSystemDefault())
                                         val dateStr = "${now.year}-${now.monthNumber.toString().padStart(2,'0')}-${now.dayOfMonth.toString().padStart(2,'0')}"
-                                        val sorted = when (scoreboard.scoringMode) {
-                                            ScoringMode.HIGHEST_WINS -> scoreboard.participants.sortedByDescending { it.score }
-                                            ScoringMode.LOWEST_WINS -> scoreboard.participants.sortedBy { it.score }
-                                            ScoringMode.NO_WINNER -> scoreboard.participants
-                                        }
-                                        val lines = sorted.mapIndexed { i, p ->
-                                            "${i + 1}. ${p.name} — ${formatScore(p.score)} pts"
-                                        }.joinToString("\n")
+                                        val lines = rankedForShare(scoreboard.participants, scoreboard.scoringMode)
+                                            .joinToString("\n") { (place, p) ->
+                                                "$place. ${p.name} — ${formatScore(p.score)} pts"
+                                            }
                                         val shareContent = buildString {
                                             appendLine("🏆 ${scoreboard.name.ifEmpty { "Scoreboard" }}")
                                             appendLine(dateStr)
@@ -195,11 +195,7 @@ class ScoreboardScreen(private val scoreboardId: String) : Screen {
                 )
             }
         ) { padding ->
-            val leader = when (scoreboard.scoringMode) {
-                ScoringMode.HIGHEST_WINS -> scoreboard.participants.maxByOrNull { it.score }
-                ScoringMode.LOWEST_WINS -> scoreboard.participants.minByOrNull { it.score }
-                ScoringMode.NO_WINNER -> null
-            }
+            val standings = computeStandings(scoreboard.participants, scoreboard.scoringMode)
 
             BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                 val isLandscape = maxWidth >= maxHeight
@@ -207,7 +203,7 @@ class ScoreboardScreen(private val scoreboardId: String) : Screen {
                 if (isLandscape) {
                     LandscapeScoreLayout(
                         scoreboard = scoreboard,
-                        leader = leader,
+                        standings = standings,
                         padding = padding,
                         onAdjust = onAdjust,
                         onLongPress = { p -> customScoreTarget = p }
@@ -215,17 +211,17 @@ class ScoreboardScreen(private val scoreboardId: String) : Screen {
                 } else {
                     when {
                         scoreboard.participants.size <= 2 -> LargeScoreLayout(
-                            scoreboard = scoreboard, leader = leader, padding = padding,
+                            scoreboard = scoreboard, standings = standings, padding = padding,
                             onAdjust = onAdjust,
                             onLongPress = { p -> customScoreTarget = p }
                         )
                         scoreboard.participants.size <= 6 -> GridScoreLayout(
-                            scoreboard = scoreboard, leader = leader, padding = padding,
+                            scoreboard = scoreboard, standings = standings, padding = padding,
                             onAdjust = onAdjust,
                             onLongPress = { p -> customScoreTarget = p }
                         )
                         else -> ListScoreLayout(
-                            scoreboard = scoreboard, leader = leader, padding = padding,
+                            scoreboard = scoreboard, standings = standings, padding = padding,
                             onAdjust = onAdjust,
                             onLongPress = { p -> customScoreTarget = p }
                         )
@@ -239,7 +235,7 @@ class ScoreboardScreen(private val scoreboardId: String) : Screen {
 @Composable
 fun LandscapeScoreLayout(
     scoreboard: Scoreboard,
-    leader: Participant?,
+    standings: Map<String, Standing>,
     padding: PaddingValues,
     onAdjust: (Participant, Double) -> Unit,
     onLongPress: (Participant) -> Unit
@@ -274,14 +270,20 @@ fun LandscapeScoreLayout(
                     textAlign = TextAlign.Center
                 )
             }
-            if (leader != null && scoreboard.scoringMode != ScoringMode.NO_WINNER) {
+            val leaders = scoreboard.participants.filter { standings[it.id]?.place == 1 }
+            if (leaders.isNotEmpty()) {
                 Spacer(Modifier.height(12.dp))
-                Text("👑 Leading", style = MaterialTheme.typography.labelSmall)
                 Text(
-                    text = leader.name,
+                    text = if (leaders.size == 1) "👑 Leading" else "👑 Tied for lead",
+                    style = MaterialTheme.typography.labelSmall
+                )
+                Text(
+                    text = leaders.joinToString(", ") { it.name },
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold,
-                    textAlign = TextAlign.Center
+                    textAlign = TextAlign.Center,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
@@ -296,7 +298,7 @@ fun LandscapeScoreLayout(
                 ParticipantCard(
                     participant = participant,
                     increment = scoreboard.defaultIncrement,
-                    isLeader = leader?.id == participant.id && scoreboard.scoringMode != ScoringMode.NO_WINNER,
+                    standing = standings[participant.id],
                     onIncrement = { onAdjust(participant, scoreboard.defaultIncrement) },
                     onDecrement = { onAdjust(participant, -scoreboard.defaultIncrement) },
                     onLongPress = { onLongPress(participant) },
@@ -311,7 +313,7 @@ fun LandscapeScoreLayout(
 
 @Composable
 fun LargeScoreLayout(
-    scoreboard: Scoreboard, leader: Participant?, padding: PaddingValues,
+    scoreboard: Scoreboard, standings: Map<String, Standing>, padding: PaddingValues,
     onAdjust: (Participant, Double) -> Unit, onLongPress: (Participant) -> Unit
 ) {
     Row(modifier = Modifier.fillMaxSize().padding(padding).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -319,7 +321,7 @@ fun LargeScoreLayout(
             ParticipantCard(
                 participant = participant,
                 increment = scoreboard.defaultIncrement,
-                isLeader = leader?.id == participant.id && scoreboard.scoringMode != ScoringMode.NO_WINNER,
+                standing = standings[participant.id],
                 onIncrement = { onAdjust(participant, scoreboard.defaultIncrement) },
                 onDecrement = { onAdjust(participant, -scoreboard.defaultIncrement) },
                 onLongPress = { onLongPress(participant) },
@@ -333,7 +335,7 @@ fun LargeScoreLayout(
 
 @Composable
 fun GridScoreLayout(
-    scoreboard: Scoreboard, leader: Participant?, padding: PaddingValues,
+    scoreboard: Scoreboard, standings: Map<String, Standing>, padding: PaddingValues,
     onAdjust: (Participant, Double) -> Unit, onLongPress: (Participant) -> Unit
 ) {
     LazyVerticalGrid(
@@ -351,7 +353,7 @@ fun GridScoreLayout(
             ParticipantCard(
                 participant = participant,
                 increment = scoreboard.defaultIncrement,
-                isLeader = leader?.id == participant.id && scoreboard.scoringMode != ScoringMode.NO_WINNER,
+                standing = standings[participant.id],
                 onIncrement = { onAdjust(participant, scoreboard.defaultIncrement) },
                 onDecrement = { onAdjust(participant, -scoreboard.defaultIncrement) },
                 onLongPress = { onLongPress(participant) },
@@ -364,7 +366,7 @@ fun GridScoreLayout(
 
 @Composable
 fun ListScoreLayout(
-    scoreboard: Scoreboard, leader: Participant?, padding: PaddingValues,
+    scoreboard: Scoreboard, standings: Map<String, Standing>, padding: PaddingValues,
     onAdjust: (Participant, Double) -> Unit, onLongPress: (Participant) -> Unit
 ) {
     LazyColumn(
@@ -384,10 +386,10 @@ fun ListScoreLayout(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        if (leader?.id == participant.id && scoreboard.scoringMode != ScoringMode.NO_WINNER) {
-                            Text("👑", modifier = Modifier.padding(end = 4.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(participant.name, fontWeight = FontWeight.SemiBold)
+                            standings[participant.id]?.let { PlaceLabel(it) }
                         }
-                        Text(participant.name, modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
                         Text(
                             formatScore(participant.score),
                             fontSize = 24.sp, fontWeight = FontWeight.Bold,
