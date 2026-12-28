@@ -304,6 +304,7 @@ fun LandscapeScoreLayout(
                     onLongPress = { onLongPress(participant) },
                     customIncrements = scoreboard.customIncrements,
                     onAdjust = if (scoreboard.customIncrements.isNotEmpty()) { amt -> onAdjust(participant, amt) } else null,
+                    scrollable = true,
                     modifier = Modifier.width(180.dp).fillMaxHeight()
                 )
             }

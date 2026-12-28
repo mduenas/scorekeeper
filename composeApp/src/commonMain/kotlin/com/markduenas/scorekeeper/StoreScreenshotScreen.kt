@@ -229,6 +229,7 @@ private fun StoreLandscapeShot() {
                         onDecrement = {},
                         customIncrements = scoreboard.customIncrements,
                         onAdjust = {},
+                        scrollable = true,
                         modifier = Modifier
                             .width(190.dp)
                             .fillMaxHeight()

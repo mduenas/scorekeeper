@@ -288,4 +288,32 @@ class StandingsTest {
         )
         assertTrue(computeStandings(onlyNanAndZero, ScoringMode.HIGHEST_WINS).isEmpty())
     }
+
+    @Test
+    fun infinityScoresRankCorrectly() {
+        val participants = listOf(
+            participant("posInf", Double.POSITIVE_INFINITY),
+            participant("finite", 100.0),
+            participant("negInf", Double.NEGATIVE_INFINITY)
+        )
+        val high = computeStandings(participants, ScoringMode.HIGHEST_WINS)
+        assertEquals(Standing(1, false), high["posInf"])
+        assertEquals(Standing(2, false), high["finite"])
+        assertEquals(Standing(3, false), high["negInf"])
+
+        val low = computeStandings(participants, ScoringMode.LOWEST_WINS)
+        assertEquals(Standing(1, false), low["negInf"])
+        assertEquals(Standing(2, false), low["finite"])
+        assertEquals(Standing(3, false), low["posInf"])
+
+        val tiedInfinities = listOf(
+            participant("p1", Double.POSITIVE_INFINITY),
+            participant("p2", Double.POSITIVE_INFINITY),
+            participant("p3", 10.0)
+        )
+        val tiedHigh = computeStandings(tiedInfinities, ScoringMode.HIGHEST_WINS)
+        assertEquals(Standing(1, true), tiedHigh["p1"])
+        assertEquals(Standing(1, true), tiedHigh["p2"])
+        assertEquals(Standing(3, false), tiedHigh["p3"])
+    }
 }

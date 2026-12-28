@@ -49,10 +49,13 @@ fun ParticipantCard(
     onLongPress: () -> Unit = {},
     customIncrements: List<Double> = emptyList(),
     onAdjust: ((Double) -> Unit)? = null,
+    scrollable: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val cardBorderColor = MaterialTheme.colorScheme.primary
     val isLeader = standing?.place == 1
+    val cardPadding = if (scrollable) 12.dp else 16.dp
+    val itemSpacing = if (scrollable) 4.dp else 8.dp
 
     Card(
         modifier = modifier.padding(4.dp),
@@ -63,10 +66,10 @@ fun ParticipantCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
+                .then(if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+                .padding(cardPadding),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(itemSpacing)
         ) {
             standing?.let { PlaceLabel(it) }
             Text(

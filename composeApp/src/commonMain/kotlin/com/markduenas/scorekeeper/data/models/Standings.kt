@@ -5,6 +5,7 @@ import kotlin.math.round
 
 data class Standing(val place: Int, val isTied: Boolean)
 
+// Past ~2^52 / 1e9 (~4.5e6), score * 1e9 loses precision (ulp >= 1) or overflows to Infinity.
 private fun normalizeScore(score: Double): Double =
     if (!score.isFinite() || abs(score) >= 4_500_000.0) score else round(score * 1e9) / 1e9
 
