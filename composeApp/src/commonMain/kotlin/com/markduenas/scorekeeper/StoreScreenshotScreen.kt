@@ -51,6 +51,7 @@ import com.markduenas.scorekeeper.data.models.Participant
 import com.markduenas.scorekeeper.data.models.Scoreboard
 import com.markduenas.scorekeeper.data.models.ScoringMode
 import com.markduenas.scorekeeper.data.models.StructureType
+import com.markduenas.scorekeeper.data.models.computeStandings
 import com.markduenas.scorekeeper.presentation.components.ParticipantCard
 import com.markduenas.scorekeeper.presentation.components.formatScore
 import com.markduenas.scorekeeper.presentation.screens.GridScoreLayout
@@ -73,6 +74,7 @@ fun StoreScreenshotScreen(screenshotName: String) {
 @Composable
 private fun StoreScoreboardShot() {
     val scoreboard = demoScoreboard()
+    val standings = computeStandings(scoreboard.participants, scoreboard.scoringMode)
     Scaffold(
         topBar = {
             TopAppBar(
@@ -92,7 +94,7 @@ private fun StoreScoreboardShot() {
     ) { padding ->
         GridScoreLayout(
             scoreboard = scoreboard,
-            leader = scoreboard.participants.first(),
+            standings = standings,
             padding = padding,
             onAdjust = { _, _ -> },
             onLongPress = {}
@@ -197,6 +199,7 @@ private fun StoreHistoryShot() {
 @Composable
 private fun StoreLandscapeShot() {
     val scoreboard = demoScoreboard(participantScores = listOf(85.0, 78.0, 72.0, 66.0))
+    val standings = computeStandings(scoreboard.participants, scoreboard.scoringMode)
     Scaffold(
         topBar = {
             TopAppBar(title = { Text("Tournament Night", fontWeight = FontWeight.Bold) })
@@ -221,11 +224,12 @@ private fun StoreLandscapeShot() {
                     ParticipantCard(
                         participant = participant,
                         increment = scoreboard.defaultIncrement,
-                        isLeader = participant.id == "p1",
+                        standing = standings[participant.id],
                         onIncrement = {},
                         onDecrement = {},
                         customIncrements = scoreboard.customIncrements,
                         onAdjust = {},
+                        scrollable = true,
                         modifier = Modifier
                             .width(190.dp)
                             .fillMaxHeight()
